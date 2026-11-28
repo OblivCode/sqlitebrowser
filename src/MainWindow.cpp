@@ -16,6 +16,7 @@
 #include "SqlExecutionArea.h"
 #include "VacuumDialog.h"
 #include "DbStructureModel.h"
+#include "StructureTableInfo.h"
 #include "version.h"
 #include "sqlite.h"
 #include "CipherDialog.h"
@@ -387,6 +388,11 @@ void MainWindow::init()
 #endif
 
     // Set statusbar fields
+    // A normal widget yields to status messages and leaves the permanent indicators unchanged.
+    statusStructureLabel = new QLabel(ui->statusbar);
+    statusStructureLabel->setVisible(false);
+    ui->statusbar->addWidget(statusStructureLabel);
+
     statusBusyLabel = new QLabel(ui->statusbar);
     statusBusyLabel->setEnabled(false);
     statusBusyLabel->setVisible(false);
@@ -441,6 +447,12 @@ void MainWindow::init()
     connect(editDock, &EditDialog::evaluateText, this, &MainWindow::evaluateText);
     connect(editDock, &EditDialog::requestUrlOrFileOpen, this, &MainWindow::openUrlOrFile);
     connect(ui->dbTreeWidget->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::changeObjectSelection);
+    connect(ui->dbTreeWidget->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::updateStructureStatus);
+    connect(ui->dbTreeWidget->selectionModel(), &QItemSelectionModel::currentChanged, this, &MainWindow::updateStructureStatus);
+    // Reset invalidates the tree's indexes, and does not necessarily emit selectionChanged.
+    connect(dbStructureModel, &QAbstractItemModel::modelAboutToBeReset, statusStructureLabel, &QLabel::hide);
+    connect(dbStructureModel, &QAbstractItemModel::modelReset, this, &MainWindow::updateStructureStatus);
+    connect(ui->statusbar, &QStatusBar::messageChanged, this, &MainWindow::updateStructureStatus);
     connect(ui->dockEdit, &QDockWidget::visibilityChanged, this, &MainWindow::toggleEditDock);
     connect(ui->actionDropSelectQueryCheck, &QAction::toggled, dbStructureModel, &DbStructureModel::setDropSelectQuery);
     connect(ui->actionDropInsertCheck, &QAction::toggled, dbStructureModel, &DbStructureModel::setDropInsert);
@@ -1436,6 +1448,7 @@ void MainWindow::executeQuery()
 
 void MainWindow::mainTabSelected(int /*tabindex*/)
 {
+    updateStructureStatus();
     editDock->setReadOnly(true);
 
     if(ui->mainTab->currentWidget() == ui->browser)
@@ -1720,6 +1733,28 @@ void MainWindow::createSchemaDockContextMenu(const QPoint &qPoint)
     ui->actionPopupSchemaDockDetachDatabase->setEnabled(enable_detach_file);
 
     popupSchemaDockMenu->exec(ui->treeSchemaDock->mapToGlobal(qPoint));
+}
+
+// Show only a live structure selection; temporary status messages take precedence.
+void MainWindow::updateStructureStatus()
+{
+    // The tab can change while the window is being initialized, before the label exists.
+    if(!statusStructureLabel)
+        return;
+
+    QString name;
+    int columns = 0;
+    if(db.isOpen() && ui->mainTab->currentWidget() == ui->structure &&
+       ui->statusbar->currentMessage().isEmpty() &&
+       structureTableInfo(ui->dbTreeWidget->selectionModel(), name, columns))
+    {
+        // Separate source strings keep English correct even when no translation is installed.
+        const QString count = columns == 1 ? tr("%n column", nullptr, columns) : tr("%n columns", nullptr, columns);
+        statusStructureLabel->setText(tr("Table: %1 — %2").arg(name, count));
+        statusStructureLabel->show();
+    } else {
+        statusStructureLabel->hide();
+    }
 }
 
 void MainWindow::changeObjectSelection()
