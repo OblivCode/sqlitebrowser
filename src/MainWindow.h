@@ -91,7 +91,6 @@ private:
     QLabel* statusReadOnlyLabel;
     QToolButton* statusStopButton;
     QLabel* statusBusyLabel;
-    QLabel* statusStructureLabel = nullptr;
 
     DbStructureModel* dbStructureModel;
 
@@ -154,8 +153,6 @@ private:
 
     QList<TableBrowserDock*> allTableBrowserDocks() const;
     void getSelectedObject(QString &type, sqlb::ObjectIdentifier& obj);
-    // Refresh the normal status widget without replacing status bar messages.
-    void updateStructureStatus();
 
 protected:
     void closeEvent(QCloseEvent *) override;

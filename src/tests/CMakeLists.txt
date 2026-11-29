@@ -124,7 +124,7 @@ add_executable(test-cache ${TESTCACHE_HDR} ${TESTCACHE_SRC})
 target_link_libraries(test-cache ${QT_MAJOR}::Test)
 add_test(NAME test-cache COMMAND $<TARGET_FILE:test-cache>)
 
-# test structure table selection and column count
-add_executable(test-structure-table-info TestStructureTableInfo.cpp ../StructureTableInfo.h)
+# test structure tree table labels
+add_executable(test-structure-table-info TestStructureTableInfo.cpp ../StructureTableLabel.h)
 target_link_libraries(test-structure-table-info ${QT_MAJOR}::Test ${QT_MAJOR}::Widgets)
 add_test(NAME test-structure-table-info COMMAND $<TARGET_FILE:test-structure-table-info>)

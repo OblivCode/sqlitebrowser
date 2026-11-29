@@ -1,60 +1,43 @@
 #include <QtTest/QTest>
-#include <QStandardItemModel>
 
-#include "../StructureTableInfo.h"
+#include "../DbStructureModel.h"
+#include "../StructureTableLabel.h"
 
 class TestStructureTableInfo : public QObject
 {
     Q_OBJECT
 
 private slots:
-    void selectionAndReset();
+    void tableLabels();
 };
 
-// Exercise index normalization, non-table/cleared selections and a rebuilt model.
-void TestStructureTableInfo::selectionAndReset()
+// Verify that labels track field children without changing stored identifiers or other object types.
+void TestStructureTableInfo::tableLabels()
 {
-    QStandardItemModel model;
-    model.setColumnCount(5);
-    QItemSelectionModel selection(&model);
-    QString name;
-    int columns = -1;
+    QTreeWidgetItem table;
+    table.setText(DbStructureModel::ColumnName, "Employee");
+    table.setText(DbStructureModel::ColumnObjectType, "table");
+    QCOMPARE(structureTableLabel(table, DbStructureModel::ColumnName, DbStructureModel::ColumnObjectType), QString("Employee (0)"));
 
-    QVERIFY(!structureTableInfo(&selection, name, columns));
-    QVERIFY(!structureTableInfo(nullptr, name, columns));
+    new QTreeWidgetItem(&table);
+    new QTreeWidgetItem(&table);
+    QCOMPARE(structureTableLabel(table, DbStructureModel::ColumnName, DbStructureModel::ColumnObjectType), QString("Employee (2)"));
+    QCOMPARE(table.text(DbStructureModel::ColumnName), QString("Employee"));
 
-    auto addTable = [&model](int count) {
-        QList<QStandardItem*> row;
-        row << new QStandardItem("Employee") << new QStandardItem("table")
-            << new QStandardItem << new QStandardItem << new QStandardItem;
-        model.appendRow(row);
-        for(int i = 0; i < count; ++i)
-            row.first()->appendRow(new QStandardItem(QString("field%1").arg(i)));
-    };
+    // Formatting must not interpret placeholder-like or parenthesized characters in a name.
+    table.setText(DbStructureModel::ColumnName, "Sales (West) %2 & Co.");
+    QCOMPARE(structureTableLabel(table, DbStructureModel::ColumnName, DbStructureModel::ColumnObjectType), QString("Sales (West) %2 & Co. (2)"));
+    QCOMPARE(table.text(DbStructureModel::ColumnName), QString("Sales (West) %2 & Co."));
 
-    addTable(3);
-    QModelIndex index = model.index(0, DbStructureModel::ColumnSQL);
-    selection.setCurrentIndex(index, QItemSelectionModel::ClearAndSelect);
-    QVERIFY(structureTableInfo(&selection, name, columns));
-    QCOMPARE(name, QString("Employee"));
-    QCOMPARE(columns, 3);
+    table.setText(DbStructureModel::ColumnObjectType, "view");
+    QCOMPARE(structureTableLabel(table, DbStructureModel::ColumnName, DbStructureModel::ColumnObjectType), QString("Sales (West) %2 & Co."));
 
-    selection.clearSelection();
-    QVERIFY(!structureTableInfo(&selection, name, columns));
-    selection.setCurrentIndex(model.index(0, 0, model.index(0, 0)), QItemSelectionModel::ClearAndSelect);
-    QVERIFY(!structureTableInfo(&selection, name, columns));
-
-    // A reset invalidates the old selection. The rebuilt tree supplies the new count.
-    model.clear();
-    QVERIFY(!structureTableInfo(&selection, name, columns));
-    model.setColumnCount(5);
-    addTable(1);
-    selection.setCurrentIndex(model.index(0, 0), QItemSelectionModel::ClearAndSelect);
-    QVERIFY(structureTableInfo(&selection, name, columns));
-    QCOMPARE(columns, 1);
-
-    model.item(0, DbStructureModel::ColumnObjectType)->setText("view");
-    QVERIFY(!structureTableInfo(&selection, name, columns));
+    // Rebuilding a structure node uses the new child count, not a separately cached value.
+    QTreeWidgetItem refreshed;
+    refreshed.setText(DbStructureModel::ColumnName, "Employee");
+    refreshed.setText(DbStructureModel::ColumnObjectType, "table");
+    new QTreeWidgetItem(&refreshed);
+    QCOMPARE(structureTableLabel(refreshed, DbStructureModel::ColumnName, DbStructureModel::ColumnObjectType), QString("Employee (1)"));
 }
 
 QTEST_MAIN(TestStructureTableInfo)

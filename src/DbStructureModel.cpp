@@ -1,4 +1,5 @@
 #include "DbStructureModel.h"
+#include "StructureTableLabel.h"
 #include "IconCache.h"
 #include "sqlitedb.h"
 #include "sqlitetablemodel.h"
@@ -55,6 +56,9 @@ QVariant DbStructureModel::data(const QModelIndex& index, int role) const
         // the position of the item in the tree.
         if(index.column() == ColumnName && item->parent() == browsablesRootItem)
             return QString::fromStdString(sqlb::ObjectIdentifier(item->text(ColumnSchema).toStdString(), item->text(ColumnName).toStdString()).toDisplayString());
+        // Decorate only structure-tree names; the browsable branch must keep its combo-box text.
+        else if(index.column() == ColumnName)
+            return structureTableLabel(*item, ColumnName, ColumnObjectType);
         else if(index.column() == ColumnSQL && Settings::getValue("db", "hideschemalinebreaks").toBool())
         {
             static const QRegularExpression lineBreaks("\\s*[\\r\\n]\\s*");
@@ -278,8 +282,9 @@ QMimeData* DbStructureModel::mimeData(const QModelIndexList& indices) const
                 if(objectType == "table")
                 {
                     SqliteTableModel tableModel(m_db);
+                    // DisplayRole includes the field count for structure-table nodes, not an SQL identifier.
                     sqlb::ObjectIdentifier objid(data(index.sibling(index.row(), ColumnSchema), Qt::DisplayRole).toString().toStdString(),
-                                                 data(index.sibling(index.row(), ColumnName), Qt::DisplayRole).toString().toStdString());
+                                                 data(index.sibling(index.row(), ColumnName), Qt::EditRole).toString().toStdString());
                     tableModel.setQuery(sqlb::Query(objid));
                     if(tableModel.completeCache())
                     {
